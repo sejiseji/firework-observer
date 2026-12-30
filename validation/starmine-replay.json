@@ -1,0 +1,14 @@
+{
+  "frames": 330,
+  "peak_firework_particles": 2136,
+  "peak_letter_particles": 198,
+  "max_total": 2136,
+  "full_draw_median_ms": 2.044,
+  "full_draw_p95_ms": 3.846,
+  "update_median_ms": 0.461,
+  "JST_test_clock_only": true,
+  "date_gate_live_draw_checked": true,
+  "pending_stop_checked": true,
+  "pause_checked": true,
+  "airborne_on_toggle_off": 1
+}

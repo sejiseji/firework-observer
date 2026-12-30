@@ -30,3 +30,9 @@ reports/**/*.txt
 !reports/performance/.gitkeep
 !assets/generated/.gitkeep
 !assets/exports/.gitkeep
+
+# Native development binaries/toolchain
+.toolchain/
+*.dylib
+*.so
+*.dll

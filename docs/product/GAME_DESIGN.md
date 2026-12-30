@@ -28,6 +28,19 @@ Firework Observer
 - space: launch firework
 - z_x: change firework preset later
 
+## Observation pause
+
+The always-visible PAUSE button beside MENU, keyboard P, or a double tap in
+the observation field freezes fireworks
+while keeping camera drag, arrow/zoom controls and drawing active. It becomes
+RESUME while paused. Single observation taps remain inactive. A double tap
+requires two short, nearby releases within about 333 ms; dragging, UI interaction,
+long holding and multi-touch/cancellation invalidate the pair. MENU must be closed. Launch and salvo-start actions are ignored during pause.
+Shell flight, particles, trails, glitter, delayed child bursts, AUTO and reserved
+salvos share the paused simulation clock; resuming does not catch up wall time.
+BGM/audio toggles remain independent. Existing sounds finish normally and are
+not replayed on resume. Ambient stars and UFO remain on their existing clock.
+
 ## Current firework set
 
 The official runtime includes these first-class firework variants:

@@ -39,6 +39,7 @@ class SceneryPreset:
     label: str
     lines: tuple[SceneryLine, ...] = ()
     polylines: tuple[SceneryPolyline, ...] = ()
+    ordinary_roof_y: float | None = None
 
     @property
     def all_points(self) -> tuple[Vec3, ...]:
@@ -197,6 +198,7 @@ def city_scenery(profile: ScreenProfile) -> SceneryPreset:
                 top_y=top_y,
             )
         )
+    ordinary_roof_y = max(point.y for line in lines for point in (line.start, line.end))
     lines.extend(city_sign_lines(profile=profile, buildings=CITY_BUILDINGS, base_y=base_y))
     lines.extend(landmark_tower_lines(profile=profile, base_y=base_y))
     lines.extend(ferris_wheel_lines(profile=profile, base_y=base_y))
@@ -204,6 +206,7 @@ def city_scenery(profile: ScreenProfile) -> SceneryPreset:
         kind=SceneryKind.CITY,
         label="City",
         lines=tuple(lines),
+        ordinary_roof_y=ordinary_roof_y,
     )
 
 

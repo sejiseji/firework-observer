@@ -1,0 +1,43 @@
+{
+  "frames": 215,
+  "scenes": [
+    {
+      "count": 1,
+      "roof_clearance": -77.99999999999999,
+      "fade_start": -46.79999999999998,
+      "largest_visual_difference_age": 113,
+      "differing_pixels": 2198,
+      "sampled_falling_states": [
+        {
+          "frame": 178,
+          "total": 480,
+          "below_fade_cut": 177
+        },
+        {
+          "frame": 213,
+          "total": 402,
+          "below_fade_cut": 402
+        }
+      ]
+    },
+    {
+      "count": 3,
+      "roof_clearance": -77.99999999999999,
+      "fade_start": -46.79999999999998,
+      "largest_visual_difference_age": 118,
+      "differing_pixels": 983,
+      "sampled_falling_states": [
+        {
+          "frame": 189,
+          "total": 1440,
+          "below_fade_cut": 0
+        },
+        {
+          "frame": 224,
+          "total": 1362,
+          "below_fade_cut": 239
+        }
+      ]
+    }
+  ]
+}

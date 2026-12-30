@@ -1,0 +1,143 @@
+{
+  "frames": 261,
+  "scenes": [
+    {
+      "kind": "GRAND_SPHERE",
+      "flight_frames": 103,
+      "peak_particles": [
+        192,
+        1310
+      ],
+      "captured_particles": {
+        "grand_sphere-021": [
+          192,
+          960
+        ],
+        "grand_sphere-041": [
+          192,
+          1092
+        ],
+        "grand_sphere-065": [
+          192,
+          1254
+        ],
+        "grand_sphere-087": [
+          192,
+          1091
+        ]
+      },
+      "normal_python_full_draw": {
+        "median_ms": 1.566,
+        "p95_ms": 1.712,
+        "max_ms": 2.103
+      },
+      "gala_rust_full_draw": {
+        "median_ms": 2.056,
+        "p95_ms": 2.321,
+        "max_ms": 2.421
+      },
+      "normal_python_update": {
+        "median_ms": 0.028,
+        "p95_ms": 0.142,
+        "max_ms": 0.775
+      },
+      "gala_python_update": {
+        "median_ms": 0.151,
+        "p95_ms": 0.784,
+        "max_ms": 3.176
+      }
+    },
+    {
+      "kind": "LONG_WILLOW",
+      "flight_frames": 103,
+      "peak_particles": [
+        96,
+        480
+      ],
+      "captured_particles": {
+        "long_willow-021": [
+          96,
+          480
+        ],
+        "long_willow-041": [
+          96,
+          480
+        ],
+        "long_willow-065": [
+          96,
+          480
+        ],
+        "long_willow-087": [
+          96,
+          480
+        ]
+      },
+      "normal_python_full_draw": {
+        "median_ms": 2.742,
+        "p95_ms": 3.881,
+        "max_ms": 3.945
+      },
+      "gala_rust_full_draw": {
+        "median_ms": 2.264,
+        "p95_ms": 2.55,
+        "max_ms": 2.727
+      },
+      "normal_python_update": {
+        "median_ms": 0.057,
+        "p95_ms": 0.096,
+        "max_ms": 0.686
+      },
+      "gala_python_update": {
+        "median_ms": 0.248,
+        "p95_ms": 0.331,
+        "max_ms": 2.1
+      }
+    },
+    {
+      "kind": "MULTI_RING",
+      "flight_frames": 103,
+      "peak_particles": [
+        160,
+        834
+      ],
+      "captured_particles": {
+        "multi_ring-021": [
+          120,
+          600
+        ],
+        "multi_ring-041": [
+          149,
+          761
+        ],
+        "multi_ring-065": [
+          95,
+          656
+        ],
+        "multi_ring-087": [
+          7,
+          311
+        ]
+      },
+      "normal_python_full_draw": {
+        "median_ms": 1.425,
+        "p95_ms": 1.624,
+        "max_ms": 1.755
+      },
+      "gala_rust_full_draw": {
+        "median_ms": 1.627,
+        "p95_ms": 1.964,
+        "max_ms": 1.996
+      },
+      "normal_python_update": {
+        "median_ms": 0.009,
+        "p95_ms": 0.101,
+        "max_ms": 0.865
+      },
+      "gala_python_update": {
+        "median_ms": 0.051,
+        "p95_ms": 0.495,
+        "max_ms": 2.411
+      }
+    }
+  ]
+}

@@ -6,6 +6,7 @@ import pyxel
 
 from pyxel_goal_game.ambient_box_stars import is_interior_face_visible, star_twinkle_color
 from pyxel_goal_game.camera3d import Camera3D, ProjectedPoint
+from pyxel_goal_game.runtime.city_style import city_line_color
 from pyxel_goal_game.runtime.effects import (
     FIREWORK_SHELL_TAIL_COLORS_NEW_TO_OLD,
     FIREWORK_SHELL_TAIL_LENGTH,
@@ -21,17 +22,23 @@ from pyxel_goal_game.runtime.mobile_ui import (
     checkbox_rect,
     checkbox_row_rect,
     close_button_rect,
+    gala_button_rect,
     launch_button_rect,
     menu_button_rect,
     next_button_rect,
     panel_rect,
+    pause_button_rect,
     random_salvo_button_rect,
     salvo_count_button_rect,
     speed_button_rect,
+    starmine_button_rect,
     zoom_in_button_rect,
     zoom_out_button_rect,
 )
+from pyxel_goal_game.runtime.rust_layer import RustParticleLayer
+from pyxel_goal_game.runtime.sky_fade import SkyFadeBand, clip_above
 from pyxel_goal_game.scenery_presets import (
+    SceneryKind,
     SceneryLine,
     SceneryPolyline,
 )
@@ -60,6 +67,9 @@ class RuntimeRenderer:
     def __init__(self, app: object) -> None:
         self.app = app
         self._scaled_text_image: Any | None = None
+        self.rust_particles = RustParticleLayer()
+        self._fade_scenery = None
+        self._fade_band = None
 
     def draw(self) -> None:
         pyxel.cls(0)
@@ -74,11 +84,16 @@ class RuntimeRenderer:
         self.draw_scenery_phase("back")
         self.draw_firework_shells()
         self.draw_particles()
+        self.draw_new_year()
         self.draw_glitter()
         self.draw_scenery_phase("front")
         self.draw_edges(projected_edges[8:], far=False)
         self.draw_hud()
         self.draw_mobile_ui()
+
+    @property
+    def simulation_frame(self) -> int:
+        return getattr(self.app, "simulation_frame", pyxel.frame_count)
 
     @property
     def camera(self) -> Camera3D:
@@ -150,9 +165,12 @@ class RuntimeRenderer:
         for polyline in self.app.scenery.polylines:
             if polyline.phase == phase:
                 self.draw_scenery_polyline(polyline)
-        for line in self.app.scenery.lines:
+        for index, line in enumerate(self.app.scenery.lines):
             if line.phase == phase:
-                self.draw_scenery_line(line)
+                color = line.color
+                if self.app.scenery.kind is SceneryKind.CITY:
+                    color = city_line_color(color, index=index)
+                self.draw_scenery_line(line, color=color)
 
     def draw_scenery_polyline(self, polyline: SceneryPolyline) -> None:
         if len(polyline.points) < 2:
@@ -163,18 +181,18 @@ class RuntimeRenderer:
             end = projected[index + 1]
             pyxel.line(start.sx, start.sy, end.sx, end.sy, polyline.color)
 
-    def draw_scenery_line(self, line: SceneryLine) -> None:
+    def draw_scenery_line(self, line: SceneryLine, *, color: int | None = None) -> None:
         start = self.camera.project(line.start)
         end = self.camera.project(line.end)
-        pyxel.line(start.sx, start.sy, end.sx, end.sy, line.color)
+        pyxel.line(start.sx, start.sy, end.sx, end.sy, line.color if color is None else color)
 
     def draw_firework_shells(self) -> None:
         for shell in self.app.shells:
-            if not shell.has_started(pyxel.frame_count):
+            if not shell.has_started(self.simulation_frame):
                 continue
             self.draw_firework_shell_tail(
                 shell=shell,
-                current=self.camera.project(shell.current_position(pyxel.frame_count)),
+                current=self.camera.project(shell.current_position(self.simulation_frame)),
             )
 
     def draw_firework_shell_tail(
@@ -200,14 +218,82 @@ class RuntimeRenderer:
             FIREWORK_SHELL_TAIL_COLORS_NEW_TO_OLD[0],
         )
 
+    def city_fade_band(self) -> SkyFadeBand | None:
+        scene = getattr(self.app, "scenery", None)
+        if scene is None or scene.kind is not SceneryKind.CITY:
+            return None
+        if not self.app.state.toggles.scenery_visible:
+            return None
+        if self._fade_scenery is not scene:
+            self._fade_scenery = scene
+            # User direction: ignore the landmark tower; base fade on ordinary roofs.
+            highest = scene.ordinary_roof_y
+            if highest is None:
+                highest = max((p.y for p in scene.all_points), default=None)
+            self._fade_band = (
+                SkyFadeBand.above_roof(highest, self.app.profile.box_height)
+                if highest is not None else None
+            )
+        return self._fade_band
+
     def draw_particles(self) -> None:
+        band = self.city_fade_band()
+        if self.rust_particles.draw(
+            pyxel, self.camera, self.app.particles, self.simulation_frame, band
+        ):
+            return
+        self.draw_particles_reference()
+
+    def draw_particles_reference(self) -> None:
         draw_items = [
             (self.camera.project(particle.position), particle)
             for particle in self.app.particles
         ]
         draw_items.sort(key=lambda item: item[0].depth, reverse=True)
+        band = self.city_fade_band()
         for projected, particle in draw_items:
-            self.draw_particle(particle=particle, projected=projected)
+            if band is None or (
+                particle.position.y >= band.start and particle.previous_position.y >= band.start
+                and (particle.accent_origin is None or particle.accent_origin.y >= band.start)
+                and all(p.y >= band.start for p in particle.trail_history)
+            ):
+                self.draw_particle(particle=particle, projected=projected)
+            else:
+                self.draw_fading_particle(particle, projected, band)
+
+    def draw_fading_particle(
+        self, p: ActiveParticle, projected: ProjectedPoint, band: SkyFadeBand,
+    ) -> None:
+        floor = band.floor(p.sky_fade_phase)
+        color = p.draw_color()
+
+        def draw_segment(a, b, col):
+            clipped = clip_above(a,b,floor)
+            if clipped is None:
+                return
+            a,b = clipped
+            pa,pb = self.camera.project(a),self.camera.project(b)
+            shade = band.shade(col,min(a.y,b.y),p.fade_mid,p.fade_dark)
+            pyxel.line(pa.sx,pa.sy,pb.sx,pb.sy,shade)
+
+        if p.accent_origin is not None and p.age < p.accent_until_age:
+            draw_segment(p.accent_origin,p.position,self.accent_ray_color(p))
+        if p.should_draw_trail(self.simulation_frame):
+            samples = p.trail_history
+            if p.trail_history_frames > 0 and len(samples)>=2:
+                count = len(samples)-1
+                for i in range(count):
+                    if p.should_draw_long_trail_segment(i,count):
+                        draw_segment(samples[i],samples[i+1],
+                                     p.long_trail_segment_color(i,count))
+            draw_segment(p.previous_position,p.position,color)
+            if p.position.y>floor and p.trail_strength>=2:
+                pyxel.pset(projected.sx,projected.sy,
+                           band.shade(p.tip_color,p.position.y,p.fade_mid,p.fade_dark))
+            return
+        if p.position.y>floor:
+            pyxel.pset(projected.sx,projected.sy,
+                       band.shade(color,p.position.y,p.fade_mid,p.fade_dark))
 
     def draw_particle(
         self,
@@ -225,7 +311,7 @@ class RuntimeRenderer:
                 projected.sy,
                 self.accent_ray_color(particle),
             )
-        if particle.should_draw_trail(pyxel.frame_count):
+        if particle.should_draw_trail(self.simulation_frame):
             if particle.trail_history_frames > 0:
                 self.draw_long_particle_trail(particle)
             previous = self.camera.project(particle.previous_position)
@@ -240,11 +326,15 @@ class RuntimeRenderer:
         if len(samples) < 2:
             return
         segment_count = len(samples) - 1
+        projected_samples: dict[int, ProjectedPoint] = {}
         for index in range(segment_count):
             if not particle.should_draw_long_trail_segment(index, segment_count):
                 continue
-            start = self.camera.project(samples[index])
-            end = self.camera.project(samples[index + 1])
+            for sample_index in (index, index + 1):
+                if sample_index not in projected_samples:
+                    projected_samples[sample_index] = self.camera.project(samples[sample_index])
+            start = projected_samples[index]
+            end = projected_samples[index + 1]
             pyxel.line(
                 start.sx,
                 start.sy,
@@ -258,15 +348,40 @@ class RuntimeRenderer:
             return particle.accent_color
         return particle.fade_mid
 
+    def draw_new_year(self) -> None:
+        burst = getattr(self.app,"newyear_burst",None)
+        # Date checked again during draw (even if the simulation is paused).
+        if burst is None or not self.app.new_year_allowed():
+            return
+        band = self.city_fade_band()
+        for spark in burst.sparks(self.app.profile,self.camera,self.simulation_frame):
+            if band is not None and spark.position.y <= band.floor(spark.phase):
+                continue
+            point = self.camera.project(spark.position)
+            if spark.has_trail:
+                prev = spark.previous
+                if band is not None:
+                    clipped = clip_above(prev,spark.position,band.floor(spark.phase))
+                    if clipped is not None:
+                        prev = clipped[0]
+                last = self.camera.project(prev)
+                pyxel.line(last.sx,last.sy,point.sx,point.sy,spark.color)
+            pyxel.pset(point.sx,point.sy,spark.color)
+
     def draw_glitter(self) -> None:
         draw_items: list[tuple[ProjectedPoint, GlitterResidue]] = [
             (self.camera.project(glitter.position), glitter)
             for glitter in self.app.glitter
         ]
         draw_items.sort(key=lambda item: item[0].depth, reverse=True)
+        band = self.city_fade_band()
         for projected, glitter in draw_items:
             color = glitter.draw_color()
             if color is not None:
+                if band is not None:
+                    if glitter.position.y <= band.floor(glitter.phase/16.0):
+                        continue
+                    color = band.shade(color, glitter.position.y, 5, 1)
                 pyxel.pset(projected.sx, projected.sy, color)
 
     def draw_hud(self) -> None:
@@ -276,11 +391,11 @@ class RuntimeRenderer:
             if state.toggles.random_firework_mode
             else self.app.burst_label
         )
-        pyxel.text(4, 4, f"Z:launch {self.app.mode_label}:{label}", 5)
-        pyxel.text(4, 12, "1-5:salvo 6:inward 0:rnd H:height", 5)
+        pyxel.text(4, 28, f"Z:launch {self.app.mode_label}:{label}", 5)
+        pyxel.text(4, 36, "1-5:salvo 6:inward 0:rnd H:height", 5)
         pyxel.text(
             4,
-            20,
+            44,
             (
                 f"G:scene {self.app.scenery.label} B:{state.toggles.scenery_visible} "
                 f"T:stars {state.toggles.interior_stars_visible}"
@@ -289,7 +404,7 @@ class RuntimeRenderer:
         )
         pyxel.text(
             4,
-            28,
+            52,
             f"M:audio U:ufo {state.toggles.ufo_enabled} Q:rot",
             5,
         )
@@ -329,11 +444,31 @@ class RuntimeRenderer:
         )
 
     def draw_mobile_ui(self) -> None:
+        if hasattr(self.app, "gala_mode"):
+            gala = gala_button_rect(self.app.profile.width)
+            gala_color = 10 if self.app.gala_mode else 5
+            pyxel.rect(gala.x, gala.y, gala.width, gala.height, 0)
+            pyxel.rectb(gala.x, gala.y, gala.width, gala.height, gala_color)
+            self.draw_scaled_text(gala.x+6, gala.y+4, "GALA", gala_color)
+        if hasattr(self.app, "starmine_mode"):
+            star = starmine_button_rect(self.app.profile.width)
+            star_color = 10 if self.app.starmine_mode else 5
+            pyxel.rect(star.x,star.y,star.width,star.height,0)
+            pyxel.rectb(star.x,star.y,star.width,star.height,star_color)
+            label = "STAR+" if self.app.new_year_allowed() else "STAR"
+            self.draw_scaled_text(star.x+6,star.y+4,label,star_color)
         menu = menu_button_rect(self.app.profile.width)
         menu_color = 13 if self.app.mobile_panel_open else 5
         pyxel.rect(menu.x, menu.y, menu.width, menu.height, 0)
         pyxel.rectb(menu.x, menu.y, menu.width, menu.height, menu_color)
         self.draw_scaled_text(menu.x + 6, menu.y + 5, "MENU", menu_color)
+        pause = pause_button_rect(self.app.profile.width)
+        paused = self.app.state.paused
+        color = 10 if paused else 5
+        pyxel.rect(pause.x, pause.y, pause.width, pause.height, 0)
+        pyxel.rectb(pause.x, pause.y, pause.width, pause.height, color)
+        self.draw_scaled_text(pause.x + 6, pause.y + 4,
+                              "RESUME" if paused else "PAUSE", color)
         if self.app.mobile_panel_open:
             self.draw_mobile_panel()
 
@@ -408,9 +543,10 @@ class RuntimeRenderer:
             5,
         )
 
-        self.draw_mobile_button(launch_button_rect(panel), "LAUNCH", 11)
+        launch_color = 1 if self.app.state.paused else 11
+        self.draw_mobile_button(launch_button_rect(panel), "LAUNCH", launch_color)
         self.draw_mobile_button(next_button_rect(panel), self.app.burst_label.upper(), 11)
-        self.draw_mobile_button(random_salvo_button_rect(panel), "SALVO START", 11)
+        self.draw_mobile_button(random_salvo_button_rect(panel), "SALVO START", launch_color)
         self.draw_mobile_button(zoom_in_button_rect(panel), "ZOOM+", 5)
         self.draw_mobile_button(zoom_out_button_rect(panel), "ZOOM-", 5)
         self.draw_mobile_button(close_button_rect(panel), "CLOSE", 8)

@@ -169,6 +169,7 @@ def test_multi_count_grand_sphere_is_replaced_before_salvo_schedule(monkeypatch)
         profile=IPHONE16_BALANCED_PROFILE,
         state=RuntimeShowState(selected_firework_kind=FireworkKind.GRAND_SPHERE),
         last_launched_kind=None,
+        simulation_frame=10,
         schedule_runtime_launches=scheduled.append,
     )
     monkeypatch.setattr(app, "pyxel", SimpleNamespace(frame_count=10))
@@ -190,6 +191,7 @@ def test_single_launch_passes_height_variation_into_schedule(monkeypatch) -> Non
             seed_base=8,
         ),
         last_launched_kind=None,
+        simulation_frame=123,
         schedule_runtime_launches=scheduled.append,
     )
     monkeypatch.setattr(app, "pyxel", SimpleNamespace(frame_count=123))
@@ -348,6 +350,7 @@ def test_inward_pair_salvo_loop_sets_mode_and_repeat_frame() -> None:
         state=RuntimeShowState(),
         schedule_inward_pair_salvo=lambda: called.append("inward"),
         next_persistent_salvo_frame=0,
+        simulation_frame=100,
     )
     original_pyxel = app.pyxel
     app.pyxel = SimpleNamespace(frame_count=100)

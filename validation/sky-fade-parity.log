@@ -1,0 +1,4 @@
+classic ordinary roof -26.4 landmark -15.2 cut -24.0 start -14.4 visible phases [100, 100, 50, 0]
+iphone16_balanced ordinary roof -85.79999999999998 landmark -49.4 cut -77.99999999999999 start -46.79999999999998 visible phases [100, 100, 50, 0]
+iphone16_large ordinary roof -145.2 landmark -83.6 cut -132.0 start -79.2 visible phases [100, 100, 50, 0]
+PASS fade native/reference exact 414 frames 67969416 pixels; WASM fixtures 4

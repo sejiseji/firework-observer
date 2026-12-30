@@ -79,6 +79,7 @@ class RuntimeShowState:
     salvo_count_mode: SalvoCountMode = SalvoCountMode.OFF
     salvo_count: int = MIN_SALVO_COUNT
     frame_count: int = 0
+    paused: bool = False
     seed_base: int = DEFAULT_SEED_BASE
 
     def __post_init__(self) -> None:

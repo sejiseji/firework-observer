@@ -1737,3 +1737,43 @@ Record completed tasks here.
   - CITY visibility remains separately controlled by the existing CITY checkbox.
   - CITY geometry, windows, signs, ferris wheel, and other scenery lines remain visible.
 - Preservation: `main.py`, CITY geometry coordinates, firework generation, particles, audio, UFO, shell tail, glitter, and existing controls remain unchanged.
+
+## 2026-10-06 T0012.0 Local observation polish
+
+- Summary: Implemented five selected improvements; see ADR 0005.
+- Tests: 369 tests passed; ruff passed. Actual scheduler and native Pyxel.Image offscreen comparisons completed.
+- User-visible behavior: quieter CITY, 180-frame AUTO, short restrained tower pulses, lower density under heavy shows.
+- Risks: reduced dense-show signatures and secondary counts; real-device performance/comfort remain unverified.
+- Follow-up: T0012.1; no public artifacts rebuilt or publication performed.
+
+## 2026-10-06 T0012.2 Directional city reflections
+
+- Summary: Superseded tower-wide illumination with local source-facing edge masks; see ADR 0006.
+- Tests: 374 passed, ruff passed; 480 native offscreen frames compared. Only 64 pulse frames differ.
+- User-visible behavior: Nearby source-facing building/tower outlines reflect weakly; backside and distant edges remain quiet.
+- Risks: Approximate faces and edge midpoint attenuation, no inter-building shadows; real-device review pending.
+- Follow-up: T0012.1 remains open. No publication, save, settings, audio, or other polish changes.
+
+## 2026-10-06 T0012.3 Remove city reflections
+
+- Summary: User rejected the reflection experiment; all dynamic scenery illumination removed.
+- Tests: 369 passed; ruff passed; static CITY rendered commands remain identical through primary/child bursts.
+- Preserved: projection sharing, static CITY dimming, 180-frame AUTO, particle budgets, Grand Sphere behavior.
+- Deliverable: normal-speed, single-view Grand Sphere launch/bloom/fade video with scene scale context.
+- Publication: none; save/settings/public artifacts untouched.
+
+## 2026-10-06 T0013.0 Observation pause
+
+- Added PAUSE/RESUME beside MENU and keyboard P; shifted HUD below the header.
+- Frozen firework physics, draw phase, delayed effects and launch reservations; retained camera input, BGM controls and ambient clock.
+- Manual launch/salvo ignored during pause; no seed advancement or sound replay.
+- Validation: 386 tests passed and ruff passed; paused/continuous equivalence, long pauses, held taps, camera, audio and native offscreen MP4 decode.
+- No publication, commit/push, saved settings or public artifact changes.
+
+## 2026-10-06 T0013.1 Observation-field double-tap pause
+
+- Single observation taps remain inactive; nearby short double taps toggle existing PAUSE/RESUME.
+- UI, dragging, distant taps, long holds, pinch and touch cancellation cannot form a pair.
+- One Python recognizer plus a WASM touch-count/cancel guard and compatibility-mouse filter.
+- Validation: 402 tests and Ruff pass; nine isolated actual-Pyxel-WASM Web touch checks pass with no browser exceptions. iPhone/Safari unverified.
+- No commit/push/publication; public HTML and saved settings unchanged.

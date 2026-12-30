@@ -222,3 +222,19 @@ def close_button_rect(panel: Rect) -> Rect:
         BOTTOM_BUTTON_WIDTH,
         ACTION_BUTTON_HEIGHT,
     )
+
+
+def pause_button_rect(screen_width: int) -> Rect:
+    """Always available beside MENU, outside its panel and the left HUD."""
+    menu = menu_button_rect(screen_width)
+    return Rect(menu.x - 64 - MENU_BUTTON_MARGIN, menu.y, 64, MENU_BUTTON_HEIGHT)
+
+
+def gala_button_rect(screen_width: int) -> Rect:
+    """New independent toggle; always outside HUD and PAUSE/MENU."""
+    return Rect(4,4,48,MENU_BUTTON_HEIGHT)
+
+
+def starmine_button_rect(screen_width: int) -> Rect:
+    """Adjacent to GALA, clear of PAUSE for all portrait profiles."""
+    return Rect(56,4,60,MENU_BUTTON_HEIGHT)

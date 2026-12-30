@@ -1,0 +1,186 @@
+[
+  {
+    "workload": "mixed",
+    "particles": 192,
+    "comparison_frames": 64,
+    "different_frames": 0,
+    "max_different_pixels": 0,
+    "total_different_pixels": 0,
+    "python_draw": {
+      "median_ms": 0.273,
+      "p95_ms": 0.362,
+      "max_ms": 0.53
+    },
+    "rust_draw": {
+      "median_ms": 0.135,
+      "p95_ms": 0.229,
+      "max_ms": 0.305
+    },
+    "python_update": {
+      "median_ms": 0.094,
+      "p95_ms": 0.098,
+      "max_ms": 0.124
+    }
+  },
+  {
+    "workload": "mixed",
+    "particles": 600,
+    "comparison_frames": 64,
+    "different_frames": 0,
+    "max_different_pixels": 0,
+    "total_different_pixels": 0,
+    "python_draw": {
+      "median_ms": 0.818,
+      "p95_ms": 0.987,
+      "max_ms": 1.145
+    },
+    "rust_draw": {
+      "median_ms": 0.33,
+      "p95_ms": 0.434,
+      "max_ms": 0.517
+    },
+    "python_update": {
+      "median_ms": 0.34,
+      "p95_ms": 0.407,
+      "max_ms": 0.488
+    }
+  },
+  {
+    "workload": "mixed",
+    "particles": 1200,
+    "comparison_frames": 64,
+    "different_frames": 0,
+    "max_different_pixels": 0,
+    "total_different_pixels": 0,
+    "python_draw": {
+      "median_ms": 1.672,
+      "p95_ms": 1.933,
+      "max_ms": 2.145
+    },
+    "rust_draw": {
+      "median_ms": 0.643,
+      "p95_ms": 0.761,
+      "max_ms": 0.851
+    },
+    "python_update": {
+      "median_ms": 0.696,
+      "p95_ms": 0.74,
+      "max_ms": 0.831
+    }
+  },
+  {
+    "workload": "mixed",
+    "particles": 2400,
+    "comparison_frames": 64,
+    "different_frames": 0,
+    "max_different_pixels": 0,
+    "total_different_pixels": 0,
+    "python_draw": {
+      "median_ms": 3.59,
+      "p95_ms": 4.076,
+      "max_ms": 5.671
+    },
+    "rust_draw": {
+      "median_ms": 1.297,
+      "p95_ms": 1.412,
+      "max_ms": 1.59
+    },
+    "python_update": {
+      "median_ms": 1.31,
+      "p95_ms": 1.431,
+      "max_ms": 1.532
+    }
+  },
+  {
+    "workload": "long trails",
+    "particles": 192,
+    "comparison_frames": 64,
+    "different_frames": 0,
+    "max_different_pixels": 0,
+    "total_different_pixels": 0,
+    "python_draw": {
+      "median_ms": 2.271,
+      "p95_ms": 2.654,
+      "max_ms": 2.836
+    },
+    "rust_draw": {
+      "median_ms": 0.272,
+      "p95_ms": 0.383,
+      "max_ms": 0.572
+    },
+    "python_update": {
+      "median_ms": 0.119,
+      "p95_ms": 0.137,
+      "max_ms": 0.281
+    }
+  },
+  {
+    "workload": "long trails",
+    "particles": 600,
+    "comparison_frames": 64,
+    "different_frames": 0,
+    "max_different_pixels": 0,
+    "total_different_pixels": 0,
+    "python_draw": {
+      "median_ms": 7.179,
+      "p95_ms": 7.729,
+      "max_ms": 8.088
+    },
+    "rust_draw": {
+      "median_ms": 0.754,
+      "p95_ms": 0.937,
+      "max_ms": 0.997
+    },
+    "python_update": {
+      "median_ms": 0.331,
+      "p95_ms": 0.402,
+      "max_ms": 2.451
+    }
+  },
+  {
+    "workload": "long trails",
+    "particles": 1200,
+    "comparison_frames": 64,
+    "different_frames": 0,
+    "max_different_pixels": 0,
+    "total_different_pixels": 0,
+    "python_draw": {
+      "median_ms": 14.6,
+      "p95_ms": 15.293,
+      "max_ms": 16.336
+    },
+    "rust_draw": {
+      "median_ms": 1.481,
+      "p95_ms": 1.774,
+      "max_ms": 2.087
+    },
+    "python_update": {
+      "median_ms": 0.709,
+      "p95_ms": 0.874,
+      "max_ms": 0.879
+    }
+  },
+  {
+    "workload": "long trails",
+    "particles": 2400,
+    "comparison_frames": 64,
+    "different_frames": 0,
+    "max_different_pixels": 0,
+    "total_different_pixels": 0,
+    "python_draw": {
+      "median_ms": 29.987,
+      "p95_ms": 31.635,
+      "max_ms": 33.473
+    },
+    "rust_draw": {
+      "median_ms": 2.902,
+      "p95_ms": 3.424,
+      "max_ms": 3.862
+    },
+    "python_update": {
+      "median_ms": 1.508,
+      "p95_ms": 1.658,
+      "max_ms": 1.73
+    }
+  }
+]

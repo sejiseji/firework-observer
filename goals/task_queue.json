@@ -1,8 +1,44 @@
 {
   "version": 1,
   "policy": "Keep tasks small enough for one Codex patch. Split ambiguous tasks before implementation.",
-    "current": [],
+    "current": [
+        {
+            "id": "T0012.1",
+            "title": "Review local observation polish on iPhone Safari",
+            "summary": "Review static CITY dimming, AUTO pacing and budgeted salvo silhouettes; verify real-device frame pacing before separately authorized publication. Review PAUSE touch usability and resume on Safari."
+        }
+    ],
     "done": [
+        {
+            "id": "T0013.1",
+            "title": "Add observation-field double-tap pause",
+            "completed_on": "2026-10-06",
+            "summary": "Preserved inactive single taps and existing drag/zoom/UI behavior. Added release-based double tap sharing PAUSE clock, with UI/drag/multi-touch cancellation and compatibility mouse deduplication. Local only."
+        },
+        {
+            "id": "T0013.0",
+            "title": "Add firework observation pause with active camera",
+            "completed_on": "2026-10-06",
+            "summary": "Local PAUSE/RESUME touch button and P shortcut; firework clock and reservations freeze without catch-up, camera and independent BGM remain usable. Tests and native offscreen preview; no publication."
+        },
+        {
+            "id": "T0012.3",
+            "title": "Remove city reflections after user review",
+            "completed_on": "2026-10-06",
+            "summary": "Removed all burst-dependent scenery illumination and directional metadata/tests; retained four other improvements and static CITY dimming. Prepared unchanged Grand Sphere viewing video. Not published."
+        },
+        {
+            "id": "T0012.2",
+            "title": "Localize city reflections to main-burst source-facing edges",
+            "completed_on": "2026-10-06",
+            "summary": "Replaced tower-wide pulses with capped event-time distance/facing masks for nearby building and tower outlines. Validated four source directions, camera rotation, 374 tests, raster comparison and CPU timing; not published."
+        },
+        {
+            "id": "T0012.0",
+            "title": "Implement selected local observation polish",
+            "completed_on": "2026-10-06",
+            "summary": "Shared projection work, reduced CITY brightness, extended AUTO cadence, added restrained main-burst tower light, and budgeted dense particle creation. Local tests and offscreen comparisons only; not published."
+        },
         {
             "id": "T0011.5",
             "title": "Add observation-box edge hide toggle",

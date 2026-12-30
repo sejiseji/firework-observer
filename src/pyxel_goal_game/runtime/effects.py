@@ -31,6 +31,8 @@ from pyxel_goal_game.firework_presets import (
     TrailPreset,
     select_firework_palette,
 )
+from pyxel_goal_game.runtime.particle_budget import budget_indexes
+from pyxel_goal_game.runtime.sky_fade import spawn_fade_phase
 
 SHELL_MIN_FLIGHT_FRAMES = 96
 SHELL_MAX_FLIGHT_FRAMES = 180
@@ -123,6 +125,8 @@ class ActiveShell:
     burst_position: Vec3
     seed: int
     history: deque[Vec3]
+    particle_budget: int | None = None
+    show_source: str = "normal"
 
     def has_started(self, frame: int) -> bool:
         return frame >= self.launch_frame
@@ -169,6 +173,7 @@ class ActiveParticle:
     accent_until_age: int = 0
     accent_color: int = 0
     trail_history: list[Vec3] = field(default_factory=list)
+    sky_fade_phase: float = 0.5
 
     @classmethod
     def from_spawn(
@@ -202,6 +207,7 @@ class ActiveParticle:
             accent_origin=accent_origin,
             accent_until_age=accent_until_age,
             accent_color=accent_color,
+            sky_fade_phase=spawn_fade_phase(spec.velocity,spec.life,spec.color),
         )
 
     @property
@@ -337,6 +343,7 @@ def create_active_shell(
     seed: int,
     box_height: float,
     rng: Random,
+    particle_budget: int | None = None,
 ) -> ActiveShell:
     return ActiveShell(
         launch_frame=launch_frame,
@@ -351,6 +358,7 @@ def create_active_shell(
         burst_position=burst_position,
         seed=seed,
         history=deque(maxlen=FIREWORK_SHELL_TAIL_LENGTH),
+        particle_budget=particle_budget,
     )
 
 
@@ -395,7 +403,10 @@ def build_active_particles_for_burst(
     origin: Vec3,
     seed: int,
     orientation_bank: RingOrientationBank,
+    particle_budget: int | None = None,
 ) -> tuple[ActiveParticle, ...]:
+    if particle_budget is not None and particle_budget <= 0:
+        return ()
     specs = generate_firework_particles(
         firework_kind=firework_kind,
         origin=origin,
@@ -416,7 +427,8 @@ def build_active_particles_for_burst(
             accent_until_age=ACCENT_RAY_FRAMES if index in accent_indexes else 0,
             accent_color=accent_color if index in accent_indexes else 0,
         )
-        for index, spec in enumerate(specs)
+        for index in budget_indexes(len(specs), particle_budget)
+        for spec in (specs[index],)
     )
 
 
@@ -483,27 +495,27 @@ def build_delayed_mini_burst_garnish(
 
 
 def build_delayed_mini_burst_particles(
-    mini_burst: DelayedMiniBurst,
+    mini_burst: DelayedMiniBurst, *, particle_budget: int | None = None,
 ) -> tuple[ActiveParticle, ...]:
+    if particle_budget is not None and particle_budget <= 0:
+        return ()
+    specs = generate_secondary_burst(origin=mini_burst.origin, spec=mini_burst.spec)
     return tuple(
-        ActiveParticle.from_spawn(spec)
-        for spec in generate_secondary_burst(
-            origin=mini_burst.origin,
-            spec=mini_burst.spec,
-        )
+        ActiveParticle.from_spawn(specs[index])
+        for index in budget_indexes(len(specs), particle_budget)
     )
 
 
-def build_secondary_particles(particle: ActiveParticle) -> tuple[ActiveParticle, ...]:
+def build_secondary_particles(
+    particle: ActiveParticle, *, particle_budget: int | None = None,
+) -> tuple[ActiveParticle, ...]:
     secondary = particle.secondary_burst
-    if secondary is None:
+    if secondary is None or (particle_budget is not None and particle_budget <= 0):
         return ()
+    specs = generate_secondary_burst(origin=particle.position, spec=secondary)
     return tuple(
-        ActiveParticle.from_spawn(spec)
-        for spec in generate_secondary_burst(
-            origin=particle.position,
-            spec=secondary,
-        )
+        ActiveParticle.from_spawn(specs[index])
+        for index in budget_indexes(len(specs), particle_budget)
     )
 
 

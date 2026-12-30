@@ -1,5 +1,9 @@
 # Firework Observer
 
+[ブラウザで遊ぶ](https://sejiseji.github.io/firework-observer/) · [English](README.md)
+
+**GALA** (F)で密度・重なり・尾を強化。**STAR** (J) は低い開幕から大輪までのスターマイン。日本時間1月1〜10日だけ新年の粒子文字が終盤に登場。火花は通常屋上の上空で薄く消えます（タワーは無視）。Rust/WASM描画、非対応時Pythonへフォールバック。[操作・実測・検証](docs/GALA_STAR.ja.md)。
+
 English: [README.md](README.md)
 
 Firework Observer は、Pyxel で作られた花火鑑賞用の小さな作品です。

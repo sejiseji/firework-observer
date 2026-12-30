@@ -1,0 +1,1 @@
+PASS native/reference exact 588 frames 96536272 pixels; wasm fixtures 24

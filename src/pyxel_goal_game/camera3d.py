@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from pyxel_goal_game.screen_profiles import DEFAULT_SCREEN_PROFILE, ScreenProfile
 
@@ -43,6 +43,10 @@ class Camera3D:
     yaw_smoothing: float = 0.12
     pitch_smoothing: float = 0.12
     zoom_smoothing: float = 0.10
+    _rotation_angles: tuple[float, float] | None = field(default=None, init=False, repr=False)
+    _rotation_coefficients: tuple[float, float, float, float] = field(
+        default=(1.0, 0.0, 1.0, 0.0), init=False, repr=False
+    )
 
     @classmethod
     def from_profile(cls, profile: ScreenProfile = DEFAULT_SCREEN_PROFILE) -> Camera3D:
@@ -54,10 +58,14 @@ class Camera3D:
         )
 
     def transform(self, point: Vec3) -> Vec3:
-        cos_yaw = math.cos(self.yaw)
-        sin_yaw = math.sin(self.yaw)
-        cos_pitch = math.cos(self.pitch)
-        sin_pitch = math.sin(self.pitch)
+        angles = (self.yaw, self.pitch)
+        if self._rotation_angles != angles:
+            self._rotation_coefficients = (
+                math.cos(self.yaw), math.sin(self.yaw),
+                math.cos(self.pitch), math.sin(self.pitch),
+            )
+            self._rotation_angles = angles
+        cos_yaw, sin_yaw, cos_pitch, sin_pitch = self._rotation_coefficients
 
         rx = point.x * cos_yaw - point.z * sin_yaw
         rz = point.x * sin_yaw + point.z * cos_yaw

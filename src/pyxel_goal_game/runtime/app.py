@@ -31,7 +31,10 @@ from pyxel_goal_game.runtime.effects import (
     build_secondary_particles,
     create_active_shell,
 )
+from pyxel_goal_game.runtime.gala import build_gala_children, expand_gala_particles
 from pyxel_goal_game.runtime.mobile_ui import MobilePanelDraft
+from pyxel_goal_game.runtime.new_year import NEW_YEAR_CUE_FRAME, NewYearBurst, is_new_year_window
+from pyxel_goal_game.runtime.particle_budget import allocate_particle_budgets
 from pyxel_goal_game.runtime.show_schedule import (
     INWARD_PAIR_REPEAT_FRAMES,
     PERSISTENT_SALVO_REPEAT_FRAMES,
@@ -41,6 +44,7 @@ from pyxel_goal_game.runtime.show_schedule import (
     build_inward_pair_salvo_schedule,
     build_single_launch_schedule,
 )
+from pyxel_goal_game.runtime.starmine import STARMINE_REPEAT_FRAMES, build_starmine_cues
 from pyxel_goal_game.runtime.state import (
     DEFAULT_FIREWORK_KIND,
     MIN_SALVO_COUNT,
@@ -61,7 +65,7 @@ from pyxel_goal_game.scenery_presets import (
 from pyxel_goal_game.screen_profiles import get_screen_profile
 from pyxel_goal_game.wire_box import WireBox
 
-AUTO_LAUNCH_FRAMES = 120
+AUTO_LAUNCH_FRAMES = 180
 RING_ORIENTATION_BANK_SEED = 20260623
 RUNTIME_RANDOM_SEED = 20260625
 DEFAULT_RUNTIME_PROFILE_NAME = "iphone16_balanced"
@@ -108,6 +112,14 @@ class RuntimeApp:
             seed=RING_ORIENTATION_BANK_SEED,
             count=24,
         )
+        self._paused_frame_offset = 0
+        self._pause_runtime_frame = 0
+        self._pause_simulation_frame = 0
+        self.gala_mode = False
+        self.starmine_mode = False
+        self.next_starmine_frame = 0
+        self.newyear_burst: NewYearBurst | None = None
+        self.newyear_due_frame: int | None = None
         self.particles: list[ActiveParticle] = []
         self.glitter: list[GlitterResidue] = []
         self.shells: list[ActiveShell] = []
@@ -148,6 +160,91 @@ class RuntimeApp:
         self.audio.start_bgm()
 
     @property
+    def particle_limit(self) -> int:
+        base = self.profile.max_particles
+        if getattr(self, "gala_mode", False):
+            backend_layer = getattr(getattr(self, "renderer", None), "rust_particles", None)
+            backend = getattr(backend_layer, "backend", "python")
+            if backend in ("native", "wasm"):
+                base *= 4
+        text = getattr(self, "newyear_burst", None)
+        # Letter particles share the same total scene budget.
+        return max(1, base - (text.particle_count if text is not None else 0))
+
+    def toggle_gala(self) -> None:
+        self.gala_mode = not getattr(self, "gala_mode", False)
+
+    def toggle_starmine(self) -> None:
+        self.starmine_mode = not getattr(self, "starmine_mode", False)
+        if self.starmine_mode:
+            self.next_starmine_frame = self.simulation_frame
+        else:
+            self.newyear_due_frame = None
+            # Let already-airborne shells finish; cancel only future STAR cues.
+            frame = self.simulation_frame
+            self.shells = [s for s in self.shells
+                           if s.show_source != "starmine" or s.has_started(frame)]
+
+    def schedule_starmine_if_needed(self) -> None:
+        if self.simulation_frame < self.next_starmine_frame:
+            return
+        cues = build_starmine_cues(self.profile, self.state.seed_base)
+        frame = self.simulation_frame
+        for cue in cues:
+            shell = create_active_shell(
+                launch_frame=frame+cue.launch_offset, firework_kind=cue.kind,
+                launch_position=cue.launch_origin, burst_position=cue.burst_origin,
+                seed=cue.seed, box_height=self.profile.box_height, rng=Random(cue.seed),
+                particle_budget=max(1,self.particle_limit//cue.budget_divisor),
+            )
+            self.shells.append(replace(shell,flight_frames=cue.flight_frames,
+                                       show_source="starmine"))
+        self.state = show_controller.advance_seed_base(self.state,len(cues)*3+1)
+        self.next_starmine_frame = frame+STARMINE_REPEAT_FRAMES
+        self.newyear_due_frame = frame + NEW_YEAR_CUE_FRAME
+
+    def new_year_allowed(self) -> bool:
+        clock = getattr(self, "seasonal_clock", None)
+        return is_new_year_window(clock() if clock is not None else None)
+
+    def start_new_year(self) -> None:
+        if self.state.paused or not self.new_year_allowed():
+            return
+        self.newyear_burst = NewYearBurst(self.simulation_frame,self.state.seed_base)
+        self.state = show_controller.advance_seed_base(self.state,1)
+
+    def update_new_year(self) -> None:
+        due = getattr(self,"newyear_due_frame",None)
+        if due is not None and self.simulation_frame>=due:
+            self.newyear_due_frame=None
+            self.start_new_year()
+        text = getattr(self,"newyear_burst",None)
+        if text is not None and (
+            not text.is_active(self.simulation_frame) or not self.new_year_allowed()
+        ):
+            self.newyear_burst=None
+
+    @property
+    def paused(self) -> bool:
+        return self.state.paused
+
+    @property
+    def simulation_frame(self) -> int:
+        if self.state.paused:
+            return self._pause_simulation_frame
+        return pyxel.frame_count - getattr(self, "_paused_frame_offset", 0)
+
+    def toggle_pause(self) -> None:
+        if self.state.paused:
+            self._paused_frame_offset = getattr(self, "_paused_frame_offset", 0) + (
+                pyxel.frame_count - self._pause_runtime_frame
+            )
+        else:
+            self._pause_simulation_frame = self.simulation_frame
+            self._pause_runtime_frame = pyxel.frame_count
+        self.state = replace(self.state, paused=not self.paused)
+
+    @property
     def burst_label(self) -> str:
         return FIREWORK_PRESETS_BY_KIND[self.state.selected_firework_kind].label
 
@@ -163,8 +260,8 @@ class RuntimeApp:
         pyxel.run(self.update, self.draw)
 
     def update(self) -> None:
-        self.state = replace(self.state, frame_count=pyxel.frame_count)
         self.handle_runtime_input(self)
+        self.state = replace(self.state, frame_count=self.simulation_frame)
         if self.state.toggles.auto_rotate:
             mode = self.state.auto_rotate_speed_mode
             self.camera.target_yaw += get_auto_rotate_yaw_delta(mode)
@@ -172,13 +269,24 @@ class RuntimeApp:
                 frame=pyxel.frame_count,
                 mode=mode,
             )
-        if self.state.toggles.auto_launch and pyxel.frame_count % AUTO_LAUNCH_FRAMES == 0:
-            self.schedule_mobile_auto_launch()
-        self.schedule_persistent_salvo_if_needed()
+        self.camera.step_toward_target()
         self.update_ufo()
+        if self.state.paused:
+            return
+        if getattr(self, "starmine_mode", False):
+            self.schedule_starmine_if_needed()
+        else:
+            if (
+                self.state.toggles.auto_launch
+                and self.simulation_frame % AUTO_LAUNCH_FRAMES == 0
+                and getattr(self, "_last_auto_launch_frame", None) != self.simulation_frame
+            ):
+                self._last_auto_launch_frame = self.simulation_frame
+                self.schedule_mobile_auto_launch()
+            self.schedule_persistent_salvo_if_needed()
+        self.update_new_year()
         self.update_shells()
         self.launch_due_mini_bursts()
-        self.camera.step_toward_target()
         for particle in self.particles:
             particle.step()
         for glitter in self.glitter:
@@ -186,7 +294,7 @@ class RuntimeApp:
         self.launch_secondary_bursts()
         self.particles = [
             particle for particle in self.particles if particle.is_alive()
-        ][-self.profile.max_particles :]
+        ][-self.particle_limit :]
         self.glitter = [
             glitter for glitter in self.glitter if glitter.is_alive()
         ][-GLITTER_RESIDUE_MAX:]
@@ -299,9 +407,11 @@ class RuntimeApp:
         )
 
     def launch(self) -> None:
+        if self.state.paused:
+            return
         schedule = build_single_launch_schedule(
             profile=self.profile,
-            start_frame=pyxel.frame_count,
+            start_frame=self.simulation_frame,
             seed=self.state.seed_base,
             selected_firework_kind=self.state.selected_firework_kind,
             random_firework_mode=self.state.toggles.random_firework_mode,
@@ -314,19 +424,25 @@ class RuntimeApp:
         self.state = show_controller.advance_seed_base(self.state, len(schedule.slots))
 
     def start_fixed_salvo_loop(self, count: int) -> None:
+        if self.state.paused:
+            return
         self.state = show_controller.set_fixed_salvo_mode(self.state, count)
         self.schedule_salvo(count)
-        self.next_persistent_salvo_frame = pyxel.frame_count + PERSISTENT_SALVO_REPEAT_FRAMES
+        self.next_persistent_salvo_frame = self.simulation_frame + PERSISTENT_SALVO_REPEAT_FRAMES
 
     def start_random_salvo_loop(self) -> None:
+        if self.state.paused:
+            return
         self.state = show_controller.set_random_salvo_mode(self.state)
         repeat_frames = self.schedule_random_count_salvo()
-        self.next_persistent_salvo_frame = pyxel.frame_count + repeat_frames
+        self.next_persistent_salvo_frame = self.simulation_frame + repeat_frames
 
     def start_inward_pair_salvo_loop(self) -> None:
+        if self.state.paused:
+            return
         self.state = show_controller.set_inward_pair_salvo_mode(self.state)
         self.schedule_inward_pair_salvo()
-        self.next_persistent_salvo_frame = pyxel.frame_count + INWARD_PAIR_REPEAT_FRAMES
+        self.next_persistent_salvo_frame = self.simulation_frame + INWARD_PAIR_REPEAT_FRAMES
 
     def cycle_mobile_salvo_count_choice(self) -> None:
         index = MOBILE_SALVO_COUNT_CHOICES.index(self.mobile_salvo_count_choice)
@@ -389,6 +505,8 @@ class RuntimeApp:
             self.state = replace(self.state, selected_firework_kind=DEFAULT_FIREWORK_KIND)
 
     def schedule_salvo(self, count: int) -> None:
+        if self.state.paused:
+            return
         if count == 1 and self.state.selected_firework_kind is FireworkKind.GRAND_SPHERE:
             self.launch()
             return
@@ -396,7 +514,7 @@ class RuntimeApp:
         schedule = build_fixed_salvo_schedule(
             count=count,
             profile=self.profile,
-            start_frame=pyxel.frame_count,
+            start_frame=self.simulation_frame,
             base_seed=self.state.seed_base,
             selected_firework_kind=self.state.selected_firework_kind,
             random_firework_mode=self.state.toggles.random_firework_mode,
@@ -409,6 +527,8 @@ class RuntimeApp:
         self.state = show_controller.advance_seed_base(self.state, len(schedule.slots))
 
     def schedule_random_count_salvo(self) -> int:
+        if self.state.paused:
+            return PERSISTENT_SALVO_REPEAT_FRAMES
         choice = choose_random_salvo_count_choice(seed=self.state.seed_base)
         if choice == MOBILE_INWARD_PAIR_CHOICE:
             RuntimeApp.replace_grand_sphere_for_salvo(self)
@@ -419,7 +539,7 @@ class RuntimeApp:
         schedule = build_fixed_salvo_schedule(
             count=choice,
             profile=self.profile,
-            start_frame=pyxel.frame_count,
+            start_frame=self.simulation_frame,
             base_seed=self.state.seed_base,
             selected_firework_kind=self.state.selected_firework_kind,
             random_firework_mode=self.state.toggles.random_firework_mode,
@@ -433,10 +553,12 @@ class RuntimeApp:
         return PERSISTENT_SALVO_REPEAT_FRAMES
 
     def schedule_inward_pair_salvo(self) -> None:
+        if self.state.paused:
+            return
         RuntimeApp.replace_grand_sphere_for_salvo(self)
         schedule = build_inward_pair_salvo_schedule(
             profile=self.profile,
-            start_frame=pyxel.frame_count,
+            start_frame=self.simulation_frame,
             base_seed=self.state.seed_base,
             selected_firework_kind=self.state.selected_firework_kind,
             random_firework_mode=self.state.toggles.random_firework_mode,
@@ -451,7 +573,7 @@ class RuntimeApp:
     def schedule_persistent_salvo_if_needed(self) -> None:
         if (
             self.state.salvo_count_mode is not SalvoCountMode.OFF
-            and pyxel.frame_count >= self.next_persistent_salvo_frame
+            and self.simulation_frame >= self.next_persistent_salvo_frame
         ):
             if self.state.salvo_count_mode is SalvoCountMode.RANDOM:
                 repeat_frames = self.schedule_random_count_salvo()
@@ -461,7 +583,7 @@ class RuntimeApp:
             else:
                 self.schedule_salvo(self.state.salvo_count)
                 repeat_frames = PERSISTENT_SALVO_REPEAT_FRAMES
-            self.next_persistent_salvo_frame = pyxel.frame_count + repeat_frames
+            self.next_persistent_salvo_frame = self.simulation_frame + repeat_frames
 
     def schedule_runtime_launches(self, schedule: RuntimeLaunchSchedule) -> None:
         for slot in schedule.slots:
@@ -482,6 +604,7 @@ class RuntimeApp:
                 seed=slot.seed,
                 box_height=self.profile.box_height,
                 rng=self.preview_rng,
+                particle_budget=self.particle_limit // len(schedule.slots),
             )
         )
 
@@ -490,17 +613,18 @@ class RuntimeApp:
             return
         active: list[ActiveShell] = []
         for shell in self.shells:
-            if not shell.has_started(pyxel.frame_count):
+            if not shell.has_started(self.simulation_frame):
                 active.append(shell)
                 continue
-            if shell.is_complete(pyxel.frame_count):
+            if shell.is_complete(self.simulation_frame):
                 self.launch_burst(
                     firework_kind=shell.firework_kind,
                     origin=shell.burst_position,
                     seed=shell.seed,
+                    particle_budget=shell.particle_budget,
                 )
                 continue
-            shell.history.append(shell.current_position(pyxel.frame_count))
+            shell.history.append(shell.current_position(self.simulation_frame))
             active.append(shell)
         self.shells = active
 
@@ -510,17 +634,34 @@ class RuntimeApp:
         firework_kind: FireworkKind,
         origin: Vec3,
         seed: int,
+        particle_budget: int | None = None,
     ) -> None:
         self.last_launched_kind = firework_kind
         self.audio.play_explosion(pyxel.frame_count)
-        self.particles.extend(
-            build_active_particles_for_burst(
-                firework_kind=firework_kind,
-                origin=origin,
-                seed=seed,
-                orientation_bank=self.ring_orientation_bank,
-            )
+        main_particles = build_active_particles_for_burst(
+            firework_kind=firework_kind,
+            origin=origin,
+            seed=seed,
+            orientation_bank=self.ring_orientation_bank,
+            particle_budget=particle_budget,
         )
+        if getattr(self, "gala_mode", False):
+            total = min(
+                self.particle_limit,
+                particle_budget if particle_budget is not None else self.particle_limit,
+            )
+            # Reserve the last fifth for delayed secondary bursts and overlapping shells.
+            extra_budget = max(len(main_particles), total*4//5)
+            main_particles = expand_gala_particles(
+                main_particles, kind=firework_kind, seed=seed, budget=extra_budget,
+            )
+            self.mini_bursts.extend(build_gala_children(
+                kind=firework_kind, origin=origin, frame=self.simulation_frame,
+                seed=seed, half_width=self.profile.box_width/2,
+                half_height=self.profile.box_height/2, half_depth=self.profile.box_depth/2,
+                budget=total-len(main_particles),
+            ))
+        self.particles.extend(main_particles)
         self.glitter.extend(
             build_glitter_residue(
                 firework_kind=firework_kind,
@@ -532,35 +673,41 @@ class RuntimeApp:
             build_delayed_mini_burst_garnish(
                 firework_kind=firework_kind,
                 origin=origin,
-                burst_frame=pyxel.frame_count,
+                burst_frame=self.simulation_frame,
                 seed=seed,
             )
         )
-        if len(self.particles) > self.profile.max_particles:
-            self.particles = self.particles[-self.profile.max_particles :]
+        if len(self.particles) > self.particle_limit:
+            self.particles = self.particles[-self.particle_limit :]
 
     def launch_due_mini_bursts(self) -> None:
-        pending: list[DelayedMiniBurst] = []
-        new_particles: list[ActiveParticle] = []
-        for mini_burst in self.mini_bursts:
-            if pyxel.frame_count >= mini_burst.trigger_frame:
-                new_particles.extend(build_delayed_mini_burst_particles(mini_burst))
-            else:
-                pending.append(mini_burst)
-        self.mini_bursts = pending
-        self.particles.extend(new_particles)
+        due = [burst for burst in self.mini_bursts if self.simulation_frame >= burst.trigger_frame]
+        self.mini_bursts = [
+            burst for burst in self.mini_bursts if self.simulation_frame < burst.trigger_frame
+        ]
+        budgets = allocate_particle_budgets(
+            tuple(burst.spec.particle_count for burst in due),
+            max(0, self.particle_limit - len(self.particles)),
+        )
+        for burst, budget in zip(due, budgets, strict=True):
+            self.particles.extend(
+                build_delayed_mini_burst_particles(burst, particle_budget=budget)
+            )
 
     def launch_secondary_bursts(self) -> None:
-        new_particles: list[ActiveParticle] = []
-        for particle in self.particles:
-            if (
-                particle.secondary_burst is not None
-                and not particle.secondary_triggered
-                and particle.age >= particle.secondary_burst.delay_frames
-            ):
-                particle.secondary_triggered = True
-                new_particles.extend(build_secondary_particles(particle))
-        self.particles.extend(new_particles)
+        due = [
+            particle for particle in self.particles
+            if particle.secondary_burst is not None
+            and not particle.secondary_triggered
+            and particle.age >= particle.secondary_burst.delay_frames
+        ]
+        budgets = allocate_particle_budgets(
+            tuple(particle.secondary_burst.particle_count for particle in due),
+            max(0, self.particle_limit - sum(p.is_alive() for p in self.particles)),
+        )
+        for particle, budget in zip(due, budgets, strict=True):
+            particle.secondary_triggered = True
+            self.particles.extend(build_secondary_particles(particle, particle_budget=budget))
 
     def salvo_label(self) -> str:
         if self.state.salvo_count_mode is SalvoCountMode.OFF:

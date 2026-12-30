@@ -1,0 +1,16 @@
+{
+  "peak_full_schedule": [
+    532,
+    1819
+  ],
+  "peak_comparison_frame": 192,
+  "peak_comparison_counts": [
+    532,
+    1819
+  ],
+  "full_draw_medians_ms": [
+    1.432,
+    1.448
+  ],
+  "pause_and_camera_verified": true
+}

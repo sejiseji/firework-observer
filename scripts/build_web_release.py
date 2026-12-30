@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import shutil
 import subprocess
 import sys
@@ -44,6 +45,7 @@ def copy_release_sources(root: Path, app_dir: Path) -> None:
             "*.pyo",
             "*.egg-info",
             ".DS_Store",
+            "rust_native",
         ),
     )
 
@@ -76,7 +78,19 @@ def build_web_release(output: Path, *, keep_build: bool = False) -> Path:
         html = temp_root / f"{APP_DIR_NAME}.html"
         patch_file(html)
         output.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(html, output)
+        wasm = root / "native/firework_raster.wasm"
+        bridge = root / "native/wasm_bridge.js"
+        if wasm.is_file() and bridge.is_file():
+            content = html.read_text(encoding="utf-8")
+            payload = base64.b64encode(wasm.read_bytes()).decode("ascii")
+            code = bridge.read_text().replace("__WASM_BASE64__", payload)
+            marker = "<script>\nlaunchPyxel("
+            if marker not in content:
+                raise RuntimeError("Unexpected Pyxel HTML launcher format")
+            content = content.replace(marker, "<script>\n" + code + "\nlaunchPyxel(", 1)
+            output.write_text(content, encoding="utf-8")
+        else:
+            shutil.copy2(html, output)
         return output
 
 
